@@ -21,7 +21,7 @@ st.set_page_config(
     page_title="NutriBot - Nutrition Assistant",
     page_icon="🥗",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
