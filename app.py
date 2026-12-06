@@ -1,4 +1,3 @@
-
 import streamlit as st
 import sqlite3
 import os
@@ -47,8 +46,13 @@ DB_PATH = os.path.join(DATABASE_DIR, "chat_history.db")
 
 def get_connection():
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(
+        DB_PATH,
+        timeout=10
+    )
+
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
 
     return conn
 
@@ -59,6 +63,8 @@ def initialize_database():
     cursor = conn.cursor()
 
     try:
+
+        cursor.execute("PRAGMA journal_mode=WAL")
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
@@ -80,6 +86,11 @@ def initialize_database():
                 REFERENCES conversations(id)
                 ON DELETE CASCADE
             )
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_messages_conversation
+            ON messages(conversation_id)
         """)
 
         cursor.execute("""
@@ -469,52 +480,71 @@ st.markdown("""
 <style>
 
 /* =========================================
-   GLOBAL BACKGROUND
+   FULL SCREEN BACKGROUND
 ========================================= */
 
+html,
+body,
 .stApp {
-    background: #F3F5E9 !important;
-    color: #26352d !important;
+    min-height: 100vh !important;
+    background: #D6E3CA !important;
 }
 
-html, body {
-    background: #F3F5E9 !important;
-}
-
-/* Main background gradient */
-
-[data-testid="stAppViewContainer"] {
+.stApp {
     background:
         radial-gradient(
-            ellipse at 5% 12%,
-            rgba(115, 155, 88, 0.32),
-            transparent 34%
-        ),
-        radial-gradient(
-            ellipse at 95% 85%,
-            rgba(91, 133, 72, 0.27),
+            ellipse at 8% 15%,
+            rgba(65, 105, 49, 0.43) 0%,
             transparent 38%
         ),
         radial-gradient(
-            ellipse at 78% 8%,
-            rgba(173, 195, 133, 0.20),
-            transparent 35%
+            ellipse at 88% 25%,
+            rgba(116, 151, 83, 0.35) 0%,
+            transparent 36%
+        ),
+        radial-gradient(
+            ellipse at 72% 90%,
+            rgba(76, 119, 55, 0.40) 0%,
+            transparent 40%
+        ),
+        radial-gradient(
+            ellipse at 22% 85%,
+            rgba(143, 169, 105, 0.32) 0%,
+            transparent 38%
         ),
         linear-gradient(
             135deg,
-            #DCE8CE 0%,
-            #F3F5E9 48%,
-            #D7E5C8 100%
+            #C4D6B3 0%,
+            #DDE7CF 35%,
+            #D0DFC0 65%,
+            #BBD0A8 100%
         ) !important;
+
+    background-attachment: fixed !important;
+    color: #26352d !important;
 }
+
+/* Make all main application layers transparent */
+
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+section.main,
+.main {
+    background: transparent !important;
+}
+
+/* Main content */
 
 .block-container {
     max-width: 1150px;
     padding-top: 2rem;
     padding-bottom: 2rem;
+    background: transparent !important;
     position: relative;
     z-index: 1;
 }
+
+/* Hide Streamlit elements */
 
 #MainMenu,
 footer,
@@ -528,60 +558,109 @@ header[data-testid="stHeader"] {
 
 
 /* =========================================
-   SUBTLE BACKGROUND DECORATION
-   No centre image or illustration
+   BOTTOM CHAT INPUT AREA
 ========================================= */
 
-[data-testid="stAppViewContainer"]::before {
-    content: "";
-    position: fixed;
-    top: 100px;
-    right: 0;
-    width: 280px;
-    height: 420px;
-    pointer-events: none;
-    background: radial-gradient(
-        ellipse,
-        rgba(91, 133, 72, 0.14),
-        transparent 70%
-    );
-    z-index: 0;
+[data-testid="stBottom"],
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"],
+[data-testid="stBottomBlockContainer"] > div {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
 }
 
-[data-testid="stAppViewContainer"]::after {
-    content: "";
-    position: fixed;
-    bottom: 70px;
-    left: 250px;
-    width: 250px;
-    height: 280px;
-    pointer-events: none;
-    background: radial-gradient(
-        ellipse,
-        rgba(133, 164, 99, 0.13),
-        transparent 70%
-    );
-    z-index: 0;
+[data-testid="stBottom"] {
+    background: transparent !important;
+    padding-top: 12px !important;
+}
+
+[data-testid="stBottomBlockContainer"] {
+    max-width: 1150px !important;
 }
 
 
 /* =========================================
-   SIDEBAR
+   SIDEBAR - SOFT SAGE GREEN
 ========================================= */
 
 [data-testid="stSidebar"] {
-    background: #f4f9f5 !important;
-    border-right: 1px solid #dce9df !important;
+    background: #DCE8D4 !important;
+    border-right: 1px solid #BFD2B8 !important;
 }
 
 [data-testid="stSidebar"] > div {
-    background: #f4f9f5 !important;
+    background: #DCE8D4 !important;
 }
 
 [data-testid="stSidebarUserContent"] {
     padding: 1.5rem 1rem 6rem 1rem;
+    background: #DCE8D4 !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    background: transparent !important;
+}
+
+
+/* =========================================
+   SIDEBAR EXPAND / COLLAPSE BUTTONS
+   ICON ONLY - ALWAYS VISIBLE
+========================================= */
+
+/* =========================================
+   SIDEBAR EXPAND / COLLAPSE BUTTONS
+   DARK GREEN ICONS - BOTH STATES
+========================================= */
+
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapsedControl"] {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapsedControl"] button {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: transparent !important;
+    color: #123D28 !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button *,
+[data-testid="stSidebarCollapsedControl"] button * {
+    color: #123D28 !important;
+    fill: #123D28 !important;
+    stroke: #123D28 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover {
+    background: transparent !important;
+    color: #123D28 !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button:hover *,
+[data-testid="stSidebarCollapsedControl"] button:hover * {
+    color: #123D28 !important;
+    fill: #123D28 !important;
+    stroke: #123D28 !important;
+}
 
 /* =========================================
    LOGO
@@ -609,9 +688,9 @@ header[data-testid="stHeader"] {
 
 [data-testid="stSidebar"] .st-key-new_chat_button button {
     width: 100% !important;
-    background: #dcefe2 !important;
-    color: #176b49 !important;
-    border: 1px solid #c8e4d1 !important;
+    background: #C5DCC3 !important;
+    color: #176044 !important;
+    border: 1px solid #B3CEB2 !important;
     border-radius: 10px !important;
     min-height: 44px !important;
     font-weight: 650 !important;
@@ -620,7 +699,8 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebar"] .st-key-new_chat_button button:hover {
-    background: #cce8d5 !important;
+    background: #B5D2B4 !important;
+    color: #10583B !important;
 }
 
 
@@ -629,7 +709,7 @@ header[data-testid="stHeader"] {
 ========================================= */
 
 .sidebar-label {
-    color: #84958a;
+    color: #607A65;
     font-size: 11px;
     font-weight: 750;
     letter-spacing: 1.2px;
@@ -651,7 +731,7 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebar"] [class*="st-key-chat_row_"]:hover {
-    background: #e4f1e7 !important;
+    background: #C9DEC5 !important;
 }
 
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] [data-testid="stHorizontalBlock"] {
@@ -662,11 +742,17 @@ header[data-testid="stHeader"] {
     gap: 0 !important;
 }
 
+
+/* FIRST COLUMN */
+
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] [data-testid="stHorizontalBlock"] > div:first-child {
     flex: 1 1 100% !important;
     width: 100% !important;
     min-width: 0 !important;
 }
+
+
+/* SECOND COLUMN */
 
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] [data-testid="stHorizontalBlock"] > div:last-child {
     position: absolute !important;
@@ -713,14 +799,20 @@ header[data-testid="stHeader"] {
     text-align: left !important;
 }
 
+
+/* SELECTED CHAT */
+
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] .stButton > button[kind="primary"] {
-    background: #dcefe2 !important;
-    color: #176b49 !important;
+    background: #C5DCC3 !important;
+    color: #176044 !important;
     font-weight: 650 !important;
 }
 
+
+/* CHAT HOVER */
+
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] .stButton > button:hover {
-    background: #e4f1e7 !important;
+    background: #C9DEC5 !important;
     color: #176b49 !important;
 }
 
@@ -755,14 +847,13 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebar"] [class*="st-key-chat_row_"] [data-testid="stPopover"] > button:hover {
-    background: #d2e6d8 !important;
+    background: #BBD6BA !important;
     color: #16875e !important;
 }
 
 
 /* =========================================
    DELETE CHAT POPUP
-   LIGHT MINT GREEN THEME
 ========================================= */
 
 [data-testid="stPopoverBody"] {
@@ -779,8 +870,6 @@ header[data-testid="stHeader"] {
     background: #E5F1E5 !important;
 }
 
-/* Delete button */
-
 [data-testid="stPopoverBody"] .stButton > button {
     width: 100% !important;
     min-height: 39px !important;
@@ -795,8 +884,6 @@ header[data-testid="stHeader"] {
     justify-content: flex-start !important;
     text-align: left !important;
 }
-
-/* Delete button hover */
 
 [data-testid="stPopoverBody"] .stButton > button:hover {
     background: #F5DEDA !important;
@@ -815,8 +902,8 @@ header[data-testid="stHeader"] {
     width: 299px;
     box-sizing: border-box;
     padding: 15px 18px;
-    background: #e3f1e7;
-    border-top: 1px solid #cfe4d5;
+    background: #C5DCC3;
+    border-top: 1px solid #B3CEB2;
     z-index: 999;
 }
 
@@ -825,8 +912,8 @@ header[data-testid="stHeader"] {
     height: 40px;
     min-width: 40px;
     border-radius: 50%;
-    background: #c8e8d3;
-    color: #16875e;
+    background: #B2D1B5;
+    color: #176044;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -842,7 +929,7 @@ header[data-testid="stHeader"] {
 
 .profile-subtitle {
     font-size: 11px;
-    color: #718579;
+    color: #607A65;
 }
 
 
@@ -865,13 +952,12 @@ header[data-testid="stHeader"] {
 
 /* =========================================
    WELCOME SCREEN
-   SAME POSITION AND SAME TEXT
 ========================================= */
 
 .welcome-container {
     text-align: center;
-    padding-top: 115px;
-    padding-bottom: 115px;
+    padding-top: 40px;
+    padding-bottom: 40px;
 }
 
 .welcome-container h2 {
@@ -924,29 +1010,8 @@ header[data-testid="stHeader"] {
 
 
 /* =========================================
-   CHAT INPUT BOTTOM AREA
-========================================= */
-
-[data-testid="stBottom"] {
-    background: #ffffff !important;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-    padding-top: 8px !important;
-}
-
-[data-testid="stBottomBlockContainer"] {
-    background: #ffffff !important;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-    max-width: 1150px !important;
-}
-
-
-/* =========================================
    CHAT INPUT - DARK BACKGROUND
-   PRESERVED AS REQUESTED
+   PRESERVED
 ========================================= */
 
 [data-testid="stChatInput"] {
@@ -1026,6 +1091,30 @@ header[data-testid="stHeader"] {
 
 
 /* =========================================
+   HIDE STUCK STREAMLIT TOOLTIP
+   Avoids the upload tooltip remaining visible
+   after the file dialog is closed.
+========================================= */
+
+[data-testid="stTooltipContent"],
+[role="tooltip"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+
+/* =========================================
+   CHAT MESSAGE SCROLL POSITION
+========================================= */
+
+[data-testid="stChatMessage"] {
+    scroll-margin-bottom: 100px;
+}
+
+
+/* =========================================
    RESPONSIVE
 ========================================= */
 
@@ -1036,8 +1125,8 @@ header[data-testid="stHeader"] {
     }
 
     .welcome-container {
-        padding-top: 70px;
-        padding-bottom: 70px;
+        padding-top: 30px;
+        padding-bottom: 30px;
     }
 
     .welcome-container h2 {
@@ -1163,41 +1252,8 @@ st.markdown("---")
 
 
 # =====================================================
-# 9. WELCOME SCREEN
-# =====================================================
-
-if not st.session_state.messages:
-
-    st.html("""
-        <div class="welcome-container">
-            <h2>How can I help you today?</h2>
-            <p>
-                Ask me anything about nutrition and healthy living.
-            </p>
-        </div>
-    """)
-
-
-# =====================================================
-# 10. DISPLAY CHAT MESSAGES
-# =====================================================
-
-for message in st.session_state.messages:
-
-    avatar = (
-        "👤" if message["role"] == "user" else "🥗"
-    )
-
-    with st.chat_message(
-        message["role"],
-        avatar=avatar
-    ):
-
-        st.markdown(message["content"])
-
-
-# =====================================================
-# 11. CHAT INPUT WITH PDF UPLOAD
+# 9. CHAT INPUT
+# GET INPUT BEFORE DISPLAYING MESSAGES
 # =====================================================
 
 prompt = st.chat_input(
@@ -1209,13 +1265,15 @@ prompt = st.chat_input(
 
 
 # =====================================================
-# 12. PROCESS QUESTION AND PDF
+# 10. PROCESS QUESTION AND PDF FIRST
 # =====================================================
+
+question = ""
+uploaded_files = []
 
 if prompt:
 
     question = (prompt.text or "").strip()
-
     uploaded_files = prompt.files or []
 
     # ---------------------------------------------
@@ -1246,7 +1304,7 @@ if prompt:
             st.error(error)
 
     # ---------------------------------------------
-    # B. CREATE CONVERSATION ONLY ON FIRST QUESTION
+    # B. CREATE CONVERSATION
     # ---------------------------------------------
 
     current_chat_id = st.session_state.chat_id
@@ -1270,7 +1328,7 @@ if prompt:
                 )
 
     # ---------------------------------------------
-    # C. SAVE USER QUESTION
+    # C. SAVE USER QUESTION BEFORE ANSWER
     # ---------------------------------------------
 
     if question:
@@ -1287,13 +1345,6 @@ if prompt:
             "sources": []
         })
 
-        with st.chat_message(
-            "user",
-            avatar="👤"
-        ):
-
-            st.markdown(question)
-
     # ---------------------------------------------
     # D. PDF-ONLY UPLOAD
     # ---------------------------------------------
@@ -1302,7 +1353,7 @@ if prompt:
 
         if processed_files:
 
-            confirmation = (
+            st.info(
                 "Your PDF document has been successfully added "
                 "to the nutrition knowledge base. "
                 "You can now ask questions about your document."
@@ -1310,83 +1361,115 @@ if prompt:
 
         else:
 
-            confirmation = (
+            st.info(
                 "I couldn't process the uploaded PDF. "
                 "Please check the document and try again."
             )
 
-        st.info(confirmation)
+
+# =====================================================
+# 11. WELCOME SCREEN
+# =====================================================
+
+if not st.session_state.messages:
+
+    st.html("""
+        <div class="welcome-container">
+            <h2>How can I help you today?</h2>
+            <p>
+                Ask me anything about nutrition and healthy living.
+            </p>
+        </div>
+    """)
+
+
+# =====================================================
+# 12. DISPLAY CHAT MESSAGES
+# USER QUESTION WILL APPEAR FIRST
+# =====================================================
+
+for message in st.session_state.messages:
+
+    avatar = (
+        "👤" if message["role"] == "user" else "🥗"
+    )
+
+    with st.chat_message(
+        message["role"],
+        avatar=avatar
+    ):
+
+        st.markdown(message["content"])
+
+
+# =====================================================
+# 13. GENERATE RAG RESPONSE
+# =====================================================
+
+if prompt and question:
+
+    with st.chat_message(
+        "assistant",
+        avatar="🥗"
+    ):
+
+        with st.spinner("NutriBot is thinking..."):
+
+            try:
+
+                answer, retrieved_docs = generate_answer(
+                    question=question,
+                    vector_store=vector_store
+                )
+
+                st.markdown(answer)
+
+                sources = []
+
+                for doc in retrieved_docs or []:
+
+                    page = doc.metadata.get("page_label")
+
+                    if page is None:
+
+                        page = doc.metadata.get(
+                            "page",
+                            "Unknown"
+                        )
+
+                        if isinstance(page, int):
+                            page += 1
+
+                    sources.append({
+                        "content": doc.page_content,
+                        "page": page
+                    })
+
+                save_message(
+                    st.session_state.chat_id,
+                    "assistant",
+                    answer,
+                    sources
+                )
+
+            except Exception as e:
+
+                error_message = f"Error: {str(e)}"
+
+                st.error(error_message)
+
+                save_message(
+                    st.session_state.chat_id,
+                    "assistant",
+                    error_message
+                )
 
     # ---------------------------------------------
-    # E. GENERATE RAG RESPONSE
+    # RELOAD MESSAGES AND REFRESH
     # ---------------------------------------------
 
-    if question:
+    st.session_state.messages = get_messages(
+        st.session_state.chat_id
+    )
 
-        with st.chat_message(
-            "assistant",
-            avatar="🥗"
-        ):
-
-            with st.spinner("NutriBot is thinking..."):
-
-                try:
-
-                    answer, retrieved_docs = generate_answer(
-                        question=question,
-                        vector_store=vector_store
-                    )
-
-                    st.markdown(answer)
-
-                    sources = []
-
-                    for doc in retrieved_docs or []:
-
-                        page = doc.metadata.get("page_label")
-
-                        if page is None:
-
-                            page = doc.metadata.get(
-                                "page",
-                                "Unknown"
-                            )
-
-                            if isinstance(page, int):
-                                page += 1
-
-                        sources.append({
-                            "content": doc.page_content,
-                            "page": page
-                        })
-
-                    save_message(
-                        current_chat_id,
-                        "assistant",
-                        answer,
-                        sources
-                    )
-
-                except Exception as e:
-
-                    error_message = f"Error: {str(e)}"
-
-                    st.error(error_message)
-
-                    save_message(
-                        current_chat_id,
-                        "assistant",
-                        error_message
-                    )
-
-    # ---------------------------------------------
-    # F. RELOAD CURRENT CHAT
-    # ---------------------------------------------
-
-    if question:
-
-        st.session_state.messages = get_messages(
-            current_chat_id
-        )
-
-        st.rerun()
+    st.rerun()

@@ -9,3 +9,6 @@ pypdf
 langchain-google-genai
 langchain-core
 python-dotenv
+pymupdf
+pytesseract
+pillow
